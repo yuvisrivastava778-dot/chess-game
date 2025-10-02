@@ -1,0 +1,66 @@
+<!doctype html>
+const inCheck = isKingInCheck(board, whiteToMove);
+const legal = genLegalMoves(whiteToMove);
+if(legal.length===0){ if(inCheck) statusEl.textContent = (whiteToMove? 'White':'Black') + ' is checkmated. Game over.'; else statusEl.textContent = 'Stalemate — Game over.'; }
+else statusEl.textContent = (whiteToMove? 'White':'Black') + ' to move' + (inCheck? ' — in check':'');
+}
+
+
+function renderMoves(){ movelistEl.innerHTML='';
+for(let i=0;i<moveHistory.length;i+=2){ const w=moveHistory[i]; const b=moveHistory[i+1]; const li = document.createElement('li'); const moveText = (i/2+1)+'. ' + (w? formatMove(w):'') + (b? ' '+formatMove(b):''); li.textContent = moveText; movelistEl.appendChild(li);} }
+function formatMove(m){ return coordToAlg(m.from) + '-' + coordToAlg(m.to) + (m.promotion?('='+m.promotion):''); }
+
+
+// UI handlers
+function onSquareClick(e){ const r=parseInt(e.currentTarget.dataset.r,10); const c=parseInt(e.currentTarget.dataset.c,10);
+const p = pieceAt(r,c);
+if(selected){ // if clicking on legal target -> move
+const hit = legalTargets.find(t=>t.r===r && t.c===c);
+if(hit){ doMove({from:{r:selected.r,c:selected.c},to:{r,c},castle:hit.castle}); return; }
+// otherwise select another if it's your piece
+if(p && (isWhitePiece(p)===whiteToMove)){ selected={r,c}; legalTargets = genLegalMovesForUI(r,c); render(); }
+else { selected=null; legalTargets=[]; render(); }
+} else {
+if(p && (isWhitePiece(p)===whiteToMove)){ selected={r,c}; legalTargets = genLegalMovesForUI(r,c); render(); }
+}
+}
+
+
+// Generate legal moves for UI from single square (filters out moves that leave king in check)
+function genLegalMovesForUI(r,c){ const p = pieceAt(r,c); if(!p) return []; if(isWhitePiece(p)!==whiteToMove) return [];
+const cand = genMovesFor(r,c);
+const legal=[];
+for(const m of cand){ const snapshot = cloneBoard(board);
+// apply
+if(m.castle){ if(m.castle==='K'){ snapshot[7][6]='K'; snapshot[7][5]='R'; snapshot[7][4]=null; snapshot[7][7]=null }
+else if(m.castle==='Q'){ snapshot[7][2]='K'; snapshot[7][3]='R'; snapshot[7][4]=null; snapshot[7][0]=null }
+else if(m.castle==='k'){ snapshot[0][6]='k'; snapshot[0][5]='r'; snapshot[0][4]=null; snapshot[0][7]=null }
+else if(m.castle==='q'){ snapshot[0][2]='k'; snapshot[0][3]='r'; snapshot[0][4]=null; snapshot[0][0]=null }
+} else { snapshot[m.r][m.c]=snapshot[r][c]; snapshot[r][c]=null; if(snapshot[m.r][m.c]==='P' && m.r===0) snapshot[m.r][m.c]='Q'; if(snapshot[m.r][m.c]==='p' && m.r===7) snapshot[m.r][m.c]='q'; }
+if(!isKingInCheck(snapshot, whiteToMove)) legal.push(m);
+}
+return legal;
+}
+
+
+// Controls
+resetBtn.addEventListener('click', ()=>{ resetFromFEN(initialFEN); flipped=false; });
+flipBtn.addEventListener('click', ()=>{ flipped=!flipped; render(); });
+undoBtn.addEventListener('click', ()=>{ if(moveHistory.length===0) return; moveHistory.pop(); // discard last
+// reconstruct from initial
+resetFromFEN(initialFEN);
+// replay
+const cloned = arguments.callee; // not used — simple approach: replay using saved array (we popped one already)
+const histCopy = moveHistory.slice(); moveHistory = [];
+for(const m of histCopy){ doMove({from:m.from,to:m.to,castle:m.castle}); }
+});
+
+
+// Init
+resetFromFEN(initialFEN);
+
+
+})();
+</script>
+</body>
+</html>
